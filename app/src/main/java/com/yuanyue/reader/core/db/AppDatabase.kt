@@ -16,6 +16,7 @@ import com.yuanyue.reader.model.ComicSourceEntity
 import com.yuanyue.reader.model.OnlineBookEntity
 import com.yuanyue.reader.model.OnlineChapterEntity
 import com.yuanyue.reader.model.OnlineComicEntity
+import com.yuanyue.reader.model.OnlineReadingProgressEntity
 import com.yuanyue.reader.model.ReaderAnnotationEntity
 import com.yuanyue.reader.model.RssArticleEntity
 import com.yuanyue.reader.model.RssFeedEntity
@@ -33,8 +34,9 @@ import com.yuanyue.reader.model.RssFeedEntity
         OnlineComicEntity::class,
         ComicChapterEntity::class,
         ReaderAnnotationEntity::class,
+        OnlineReadingProgressEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -50,6 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun onlineComicDao(): OnlineComicDao
     abstract fun comicChapterDao(): ComicChapterDao
     abstract fun readerAnnotationDao(): ReaderAnnotationDao
+    abstract fun onlineReadingProgressDao(): OnlineReadingProgressDao
 
     companion object {
         @Volatile
@@ -95,6 +98,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS online_reading_progress (
+                        bookId INTEGER PRIMARY KEY NOT NULL,
+                        chapterId INTEGER NOT NULL,
+                        chapterIndex INTEGER NOT NULL,
+                        chapterTitle TEXT NOT NULL,
+                        pageIndex INTEGER NOT NULL,
+                        pageCount INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -102,7 +123,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "yuanyue_reader.db",
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration()
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()

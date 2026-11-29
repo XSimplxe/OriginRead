@@ -40,6 +40,8 @@ class OnlineReaderViewModel(
         private set
     var content by mutableStateOf("")
         private set
+    var initialPage by mutableIntStateOf(0)
+        private set
     var isLoading by mutableStateOf(true)
         private set
     var error by mutableStateOf<String?>(null)
@@ -63,6 +65,7 @@ class OnlineReaderViewModel(
     fun selectChapter(index: Int) {
         if (index !in chapters.indices) return
         currentIndex = index
+        initialPage = 0
         loadContent(chapters[index])
     }
 
@@ -94,6 +97,12 @@ class OnlineReaderViewModel(
                 currentIndex = chapters.indexOfFirst { it.id == chapterId }
                     .takeIf { it >= 0 }
                     ?: 0
+                val saved = repository.progress(bookId)
+                initialPage = if (saved != null && saved.chapterId == chapters[currentIndex].id) {
+                    saved.pageIndex.coerceAtLeast(0)
+                } else {
+                    0
+                }
                 loadContentInternal(chapters[currentIndex])
             } catch (failure: Exception) {
                 error = "打开章节失败：${failure.message ?: "未知错误"}"
@@ -186,5 +195,19 @@ class OnlineReaderViewModel(
 
     fun deleteAnnotation(id: Long) {
         viewModelScope.launch { annotationRepository.delete(id) }
+    }
+
+    fun updateProgress(chapterIndex: Int, pageIndex: Int, pageCount: Int) {
+        val chapter = chapters.getOrNull(chapterIndex) ?: return
+        viewModelScope.launch {
+            repository.saveProgress(
+                bookId = bookId,
+                chapterId = chapter.id,
+                chapterIndex = chapterIndex,
+                chapterTitle = chapter.title,
+                pageIndex = pageIndex.coerceAtLeast(0),
+                pageCount = pageCount.coerceAtLeast(1),
+            )
+        }
     }
 }

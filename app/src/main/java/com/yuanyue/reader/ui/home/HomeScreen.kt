@@ -37,8 +37,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Surface
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.yuanyue.reader.model.RecentReading
+import com.yuanyue.reader.model.RecentReadingKind
 import com.yuanyue.reader.model.RssArticleEntity
 import com.yuanyue.reader.model.RssFeedEntity
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -52,10 +61,12 @@ fun HomeScreen(
     onOpenFeed: (Long) -> Unit,
     onOpenArticle: (Long) -> Unit,
     onOpenHotBoard: () -> Unit,
+    onContinueReading: (RecentReading) -> Unit,
 ) {
     val feeds by viewModel.feeds.collectAsState(initial = emptyList())
     val latestArticles by viewModel.latestArticles.collectAsState(initial = emptyList())
     val profile by viewModel.profile.collectAsState(initial = com.yuanyue.reader.data.ProfileSettings())
+    val recentReadings by viewModel.recentReadings.collectAsState(initial = emptyList())
 
     LazyColumn(
         modifier = Modifier
@@ -70,6 +81,22 @@ fun HomeScreen(
                 isRefreshing = viewModel.isRefreshing,
                 onRefresh = viewModel::refreshAll,
             )
+        }
+
+        if (recentReadings.isNotEmpty()) {
+            item {
+                SectionTitle(title = "最近阅读", action = null)
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recentReadings, key = { "${it.kind}-${it.bookId}" }) { recent ->
+                        RecentReadingCard(
+                            recent = recent,
+                            onClick = { onContinueReading(recent) },
+                        )
+                    }
+                }
+            }
         }
 
         item {
@@ -444,6 +471,88 @@ private fun FeedArticleRow(
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun RecentReadingCard(
+    recent: RecentReading,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .width(248.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(8.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = recent.title.take(1),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                )
+                recent.cover?.takeIf { it.isNotBlank() }?.let { cover ->
+                    AsyncImage(
+                        model = if (recent.kind == RecentReadingKind.LOCAL) File(cover) else cover,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 10.dp),
+            ) {
+                Text(
+                    text = recent.title,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = recent.subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "继续阅读",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(start = 3.dp),
+                    )
+                }
+            }
         }
     }
 }

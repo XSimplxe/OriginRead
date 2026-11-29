@@ -121,6 +121,8 @@ fun AppNavHost(container: AppContainer) {
                             rssRepository = container.rssRepository,
                             settingsRepository = container.settingsRepository,
                             aiRepository = container.aiRepository,
+                            libraryRepository = container.libraryRepository,
+                            onlineBookRepository = container.onlineBookRepository,
                         )
                     },
                 )
@@ -134,6 +136,16 @@ fun AppNavHost(container: AppContainer) {
                         navController.navigate(Routes.articleDetail(articleId))
                     },
                     onOpenHotBoard = { navigateToTopLevel(Routes.HOT) },
+                    onContinueReading = { recent ->
+                        when (recent.kind) {
+                            com.yuanyue.reader.model.RecentReadingKind.LOCAL ->
+                                navController.navigate(Routes.reader(recent.bookId))
+                            com.yuanyue.reader.model.RecentReadingKind.ONLINE ->
+                                navController.navigate(
+                                    Routes.onlineReader(recent.bookId, recent.chapterId),
+                                )
+                        }
+                    },
                 )
             }
 

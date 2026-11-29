@@ -15,7 +15,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -108,15 +116,57 @@ fun OnlineBookDetailScreen(
                 ) {
                     item {
                         Column {
-                            Text(
-                                text = book?.title.orEmpty(),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            book?.author?.takeIf { it.isNotBlank() }?.let {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 72.dp, height = 96.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            RoundedCornerShape(10.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = book?.title?.take(1).orEmpty(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    book?.coverUrl?.takeIf { it.isNotBlank() }?.let { cover ->
+                                        AsyncImage(
+                                            model = cover,
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.padding(start = 14.dp)) {
+                                    Text(
+                                        text = book?.title.orEmpty(),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    book?.author?.takeIf { it.isNotBlank() }?.let {
+                                        Text(
+                                            text = it,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    viewModel.continueChapterId?.let(onOpenChapter)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 14.dp),
+                                enabled = viewModel.continueChapterId != null,
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
                                 Text(
-                                    text = it,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    text = if (viewModel.hasProgress) "继续阅读" else "开始阅读",
+                                    modifier = Modifier.padding(start = 6.dp),
                                 )
                             }
                             book?.intro?.takeIf { it.isNotBlank() }?.let {

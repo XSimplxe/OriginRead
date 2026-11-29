@@ -9,6 +9,7 @@ import com.yuanyue.reader.data.OnlineBookRepository
 import com.yuanyue.reader.data.OperationResult
 import com.yuanyue.reader.model.OnlineBookEntity
 import com.yuanyue.reader.model.OnlineChapterEntity
+import com.yuanyue.reader.model.OnlineReadingProgressEntity
 import kotlinx.coroutines.launch
 
 class OnlineBookDetailViewModel(
@@ -19,10 +20,19 @@ class OnlineBookDetailViewModel(
         private set
     var chapters by mutableStateOf<List<OnlineChapterEntity>>(emptyList())
         private set
+    var progress by mutableStateOf<OnlineReadingProgressEntity?>(null)
+        private set
     var isLoading by mutableStateOf(true)
         private set
     var error by mutableStateOf<String?>(null)
         private set
+
+    val hasProgress: Boolean
+        get() = progress?.chapterId?.let { id -> chapters.any { it.id == id } } == true
+
+    val continueChapterId: Long?
+        get() = progress?.chapterId?.takeIf { id -> chapters.any { it.id == id } }
+            ?: chapters.firstOrNull()?.id
 
     init {
         load()
@@ -70,6 +80,7 @@ class OnlineBookDetailViewModel(
                     if (error == null) error = chapterResult.message
                 }
             }
+            progress = repository.progress(bookId)
             isLoading = false
         }
     }

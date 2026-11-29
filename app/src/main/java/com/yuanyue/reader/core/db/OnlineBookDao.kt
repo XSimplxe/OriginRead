@@ -15,6 +15,9 @@ interface OnlineBookDao {
     @Query("SELECT * FROM online_books WHERE isFavorite = 1 ORDER BY cachedAt DESC")
     fun observeFavorites(): Flow<List<OnlineBookEntity>>
 
+    @Query("SELECT * FROM online_books ORDER BY cachedAt DESC")
+    fun observeAll(): Flow<List<OnlineBookEntity>>
+
     @Query("UPDATE online_books SET isFavorite = :favorite WHERE id = :bookId")
     suspend fun updateFavorite(bookId: Long, favorite: Boolean)
 

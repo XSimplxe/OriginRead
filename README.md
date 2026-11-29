@@ -2,7 +2,7 @@
 
 > 一个安静、克制的 Android 阅读器。
 
-[![Version](https://img.shields.io/badge/version-1.3.1-5B5BD6?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.2-5B5BD6?style=flat-square)](CHANGELOG.md)
 [![Android CI](https://github.com/XSimplxe/OriginRead/actions/workflows/android.yml/badge.svg)](https://github.com/XSimplxe/OriginRead/actions/workflows/android.yml)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -13,7 +13,7 @@
 
 所有数据保存在本地，没有账号，没有遥测，也没有服务器。
 
-> 当前版本：**1.3.1** · 安静地读一点东西
+> 当前版本：**1.3.2** · 安静地读一点东西
 
 ## 界面
 
@@ -33,7 +33,7 @@
 - 横向翻页、纵向滚动、自由滚动；横向自由翻阅是真正的整本连续阅读。
 - 听书：系统 TTS、多音色、语速调节、暂停/继续和朗读进度；听书设置也可在设置中调整。
 - AI 伴读：围绕当前章节提问、总结、解释人物与时间线。
-- 笔记与书签：长按正文高亮、划线、写笔记；再次长按可取消标记。漫画页支持高亮、页面笔记和自由涂鸦。
+- 笔记与书签：长按正文高亮、划线、写笔记；再次长按可取消标记。点击书签或笔记会跳到对应章节和页码。漫画页支持高亮、页面笔记和自由涂鸦。
 - 五种字体风格、字号、行距、段间距、页边距、首行缩进独立可调。
 - 深色模式覆盖首页、书架、书源、设置、弹窗和阅读页。
 
@@ -43,11 +43,12 @@
 - 阅读摘要：藏书、在读、已读完、收藏和累计阅读时长。
 - 按书名、作者、简介、标签搜索；收藏夹与标签筛选。
 - 书籍详情页支持封面、作者、简介、阅读信息和手动编辑。
-- 在线书详情页可直接收藏并加入书架。
+- 在线书详情页与本地书一致：封面、简介、开始/继续阅读按钮和目录；收藏后加入书架。
 
 **首页**
 
 - 按时间与昵称问候。
+- 最近阅读卡片：显示本地书和在线书的最近进度，点击直接从上次阅读页继续。
 - 每日资讯摘要保留，并提供 AI 摘要。
 - 向下浏览按时间排列的 RSS 资讯流。
 

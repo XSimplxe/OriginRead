@@ -4,12 +4,17 @@ import com.yuanyue.reader.core.db.BookSourceDao
 import com.yuanyue.reader.core.db.CachedContentDao
 import com.yuanyue.reader.core.db.OnlineBookDao
 import com.yuanyue.reader.core.db.OnlineChapterDao
+import com.yuanyue.reader.core.db.OnlineReadingProgressDao
 import com.yuanyue.reader.model.BookSourceEntity
 import com.yuanyue.reader.model.CachedChapterContentEntity
 import com.yuanyue.reader.model.OnlineBookEntity
 import com.yuanyue.reader.model.OnlineChapterEntity
+import com.yuanyue.reader.model.OnlineReadingProgressEntity
+import com.yuanyue.reader.model.RecentReading
+import com.yuanyue.reader.model.RecentReadingKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -48,17 +53,66 @@ class OnlineBookRepository(
     private val bookDao: OnlineBookDao,
     private val chapterDao: OnlineChapterDao,
     private val cachedContentDao: CachedContentDao,
+    private val progressDao: OnlineReadingProgressDao,
     private val ruleEngine: BookSourceRuleEngine,
     private val client: OkHttpClient,
 ) {
     val sources: Flow<List<BookSourceEntity>> = sourceDao.observeAll()
     val favoriteBooks: Flow<List<OnlineBookEntity>> = bookDao.observeFavorites()
 
+    val recentReadings: Flow<List<RecentReading>> = combine(
+        progressDao.observeRecent(),
+        bookDao.observeAll(),
+    ) { progressList, books ->
+        val byId = books.associateBy { it.id }
+        progressList.mapNotNull { progress ->
+            val book = byId[progress.bookId] ?: return@mapNotNull null
+            RecentReading(
+                kind = RecentReadingKind.ONLINE,
+                bookId = book.id,
+                chapterId = progress.chapterId,
+                title = book.title,
+                author = book.author,
+                cover = book.coverUrl,
+                subtitle = "${progress.chapterTitle} · ${progress.pageIndex + 1}/${progress.pageCount.coerceAtLeast(1)}",
+                progressPercent = if (progress.pageCount > 0) {
+                    (progress.pageIndex + 1f) / progress.pageCount
+                } else {
+                    0f
+                },
+                lastReadAt = progress.updatedAt,
+            )
+        }
+    }
+
     fun books(sourceId: Long): Flow<List<OnlineBookEntity>> =
         bookDao.observeBySource(sourceId)
 
     suspend fun toggleFavorite(bookId: Long, favorite: Boolean) = withContext(Dispatchers.IO) {
         bookDao.updateFavorite(bookId, favorite)
+    }
+
+    suspend fun progress(bookId: Long): OnlineReadingProgressEntity? =
+        withContext(Dispatchers.IO) { progressDao.getByBook(bookId) }
+
+    suspend fun saveProgress(
+        bookId: Long,
+        chapterId: Long,
+        chapterIndex: Int,
+        chapterTitle: String,
+        pageIndex: Int,
+        pageCount: Int,
+    ) = withContext(Dispatchers.IO) {
+        progressDao.save(
+            OnlineReadingProgressEntity(
+                bookId = bookId,
+                chapterId = chapterId,
+                chapterIndex = chapterIndex,
+                chapterTitle = chapterTitle,
+                pageIndex = pageIndex,
+                pageCount = pageCount.coerceAtLeast(1),
+            ),
+        )
     }
 
     /**

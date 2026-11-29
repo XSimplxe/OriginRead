@@ -233,6 +233,8 @@ internal fun ReaderContent(
     var showAnnotations by remember { mutableStateOf(false) }
     var annotationTarget by remember { mutableStateOf<AnnotationTarget?>(null) }
     var currentPage by remember(chapterIndex) { mutableIntStateOf(initialPage.coerceAtLeast(0)) }
+    var jumpChapter by remember { mutableIntStateOf(-1) }
+    var jumpPage by remember { mutableIntStateOf(0) }
     val freeScroll = settings.pageMode == PageMode.FREE_SCROLL &&
         chapters.size > 1 &&
         chapters.all { it.content.isNotBlank() }
@@ -394,12 +396,24 @@ internal fun ReaderContent(
                     pageCount = { freeBookPages.size },
                 )
                 LaunchedEffect(chapterIndex, freeBookPages) {
+                    if (jumpChapter >= 0) return@LaunchedEffect
                     val target = freeBookPages.indexOfFirst {
                         it.chapterIndex == chapterIndex && it.pageIndex == initialPage.coerceAtLeast(0)
                     }.takeIf { it >= 0 }
                         ?: freeBookPages.indexOfFirst { it.chapterIndex == chapterIndex }
                             .coerceAtLeast(0)
                     pagerState.scrollToPage(target.coerceIn(0, freeBookPages.lastIndex))
+                }
+                LaunchedEffect(jumpChapter, jumpPage, freeBookPages) {
+                    if (jumpChapter >= 0) {
+                        val target = freeBookPages.indexOfFirst {
+                            it.chapterIndex == jumpChapter && it.pageIndex == jumpPage
+                        }
+                        if (target >= 0) {
+                            pagerState.scrollToPage(target.coerceIn(0, freeBookPages.lastIndex))
+                            jumpChapter = -1
+                        }
+                    }
                 }
                 LaunchedEffect(pagerState, freeBookPages) {
                     snapshotFlow { pagerState.currentPage }.collect { pageIndex ->
@@ -465,6 +479,12 @@ internal fun ReaderContent(
                 LaunchedEffect(chapterIndex) {
                     if (chapterIndex in chapters.indices) {
                         listState.scrollToItem(chapterIndex)
+                    }
+                }
+                LaunchedEffect(jumpChapter, chapters.size) {
+                    if (jumpChapter >= 0) {
+                        listState.scrollToItem(jumpChapter.coerceIn(0, chapters.lastIndex))
+                        jumpChapter = -1
                     }
                 }
                 LaunchedEffect(listState, chapters.size) {
@@ -581,6 +601,12 @@ internal fun ReaderContent(
                     initialPage = startPage,
                     pageCount = { pages.size + if (hasNextChapter) 1 else 0 },
                 )
+                LaunchedEffect(jumpChapter, jumpPage, pages.size) {
+                    if (jumpChapter == chapterIndex) {
+                        pagerState.scrollToPage(jumpPage.coerceIn(0, pages.lastIndex))
+                        jumpChapter = -1
+                    }
+                }
                 LaunchedEffect(pagerState, pages.size) {
                     snapshotFlow { pagerState.currentPage }.collect { page ->
                         if (page < pages.size) {
@@ -651,6 +677,12 @@ internal fun ReaderContent(
                 val listState = rememberLazyListState(
                     initialFirstVisibleItemIndex = initialPage.coerceIn(0, pages.lastIndex),
                 )
+                LaunchedEffect(jumpChapter, jumpPage, pages.size) {
+                    if (jumpChapter == chapterIndex) {
+                        listState.scrollToItem(jumpPage.coerceIn(0, pages.lastIndex))
+                        jumpChapter = -1
+                    }
+                }
                 LaunchedEffect(listState, pages.size) {
                     snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
                         currentPage = index
@@ -845,8 +877,10 @@ internal fun ReaderContent(
             annotations = annotations,
             onDismiss = { showAnnotations = false },
             onJump = {
+                jumpChapter = it.chapterIndex
+                jumpPage = it.pageIndex.coerceAtLeast(0)
                 showAnnotations = false
-                onSelectChapter(it.chapterIndex)
+                if (it.chapterIndex != chapterIndex) onSelectChapter(it.chapterIndex)
             },
             onDelete = onDeleteAnnotation,
             onAddBookmark = {

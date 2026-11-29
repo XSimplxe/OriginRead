@@ -63,3 +63,14 @@ data class CachedChapterContentEntity(
     val content: String,
     val cachedAt: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "online_reading_progress")
+data class OnlineReadingProgressEntity(
+    @PrimaryKey val bookId: Long,
+    val chapterId: Long,
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val pageIndex: Int,
+    val pageCount: Int,
+    val updatedAt: Long = System.currentTimeMillis(),
+)

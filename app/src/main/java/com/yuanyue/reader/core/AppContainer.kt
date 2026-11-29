@@ -38,6 +38,7 @@ class AppContainer(context: Context) {
         bookDao = database.onlineBookDao(),
         chapterDao = database.onlineChapterDao(),
         cachedContentDao = database.cachedContentDao(),
+        progressDao = database.onlineReadingProgressDao(),
         ruleEngine = bookSourceRuleEngine,
         client = rssClient.client,
     )
