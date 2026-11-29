@@ -107,7 +107,7 @@ fun ReaderScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Text(
-                        text = "正在打开书籍…",
+                        text = viewModel.loadStatus,
                         modifier = Modifier.padding(top = 14.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

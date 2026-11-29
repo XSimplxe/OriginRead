@@ -66,7 +66,12 @@ object TxtChapterParser {
     }
 
     private fun isHeading(line: String): Boolean {
-        if (line.length > 60) return false
+        if (line.length > 60 || line.isEmpty()) return false
+        // 先用首字符做廉价过滤，避免对每一行正文都跑一次正则。
+        val first = line[0]
+        val mayBeHeading = first in "第序楔引前后尾终番正" ||
+            line.startsWith("chapter", ignoreCase = true)
+        if (!mayBeHeading) return false
         return chapterPattern.matches(line)
     }
 
@@ -91,7 +96,7 @@ object TxtChapterParser {
             builder.clear()
         }
 
-        content.split('\n').forEach { paragraph ->
+        content.lineSequence().forEach { paragraph ->
             if (paragraph.length > maxChars) {
                 flush()
                 var start = 0

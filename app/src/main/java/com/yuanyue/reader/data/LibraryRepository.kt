@@ -17,14 +17,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 class LibraryRepository(
     private val context: Context,
     private val bookDao: BookDao,
 ) {
+    private val chapterMemory = ConcurrentHashMap<Long, List<BookChapter>>()
     val books: Flow<List<BookEntity>> = bookDao.observeAll()
+
+    private companion object {
+        const val CHAPTER_CACHE_VERSION = 1
+    }
 
     fun observeBook(bookId: Long): Flow<BookEntity?> =
         bookDao.observeAll().map { list -> list.firstOrNull { it.id == bookId } }
@@ -101,7 +114,18 @@ class LibraryRepository(
     suspend fun loadChapters(book: BookEntity): List<BookChapter> = withContext(Dispatchers.IO) {
         val file = File(book.localPath)
         if (!file.exists()) return@withContext emptyList()
-        when (book.format) {
+
+        chapterMemory[book.id]?.let { return@withContext it }
+
+        val stamp = "${file.length()}:${file.lastModified()}"
+        val cache = chapterCacheFile(book.id)
+        val cached = runCatching { readChapterCache(cache, stamp) }.getOrNull()
+        if (cached != null) {
+            chapterMemory[book.id] = cached
+            return@withContext cached
+        }
+
+        val chapters = when (book.format) {
             BookFormat.TXT -> runCatching {
                 val content = TextFileReader.readSmart(file)
                 TxtChapterParser.split(content).ifEmpty {
@@ -121,6 +145,13 @@ class LibraryRepository(
 
             else -> BookTextParser.parse(context, file, book.format.name)
         }
+
+        if (chapters.isNotEmpty()) {
+            if (chapterMemory.size >= 3) chapterMemory.clear()
+            chapterMemory[book.id] = chapters
+            runCatching { writeChapterCache(cache, stamp, chapters) }
+        }
+        chapters
     }
 
     suspend fun loadComicPages(book: BookEntity): List<ComicPage> = withContext(Dispatchers.IO) {
@@ -188,6 +219,62 @@ class LibraryRepository(
             book.coverPath?.let { runCatching { File(it).delete() } }
             bookDao.delete(book)
         }
+    }
+
+    private fun chapterCacheFile(bookId: Long): File =
+        File(File(context.cacheDir, "chapters"), "$bookId.bin")
+
+    private fun readChapterCache(file: File, stamp: String): List<BookChapter>? {
+        if (!file.exists()) return null
+        DataInputStream(GZIPInputStream(BufferedInputStream(file.inputStream()))).use { input ->
+            if (input.readInt() != CHAPTER_CACHE_VERSION) return null
+            if (input.readUTF() != stamp) return null
+            val count = input.readInt()
+            if (count !in 0..200_000) return null
+            val chapters = ArrayList<BookChapter>(count)
+            repeat(count) {
+                chapters += BookChapter(
+                    title = input.readCacheString(),
+                    content = input.readCacheString(),
+                )
+            }
+            return chapters
+        }
+    }
+
+    private fun writeChapterCache(file: File, stamp: String, chapters: List<BookChapter>) {
+        val parent = file.parentFile ?: return
+        parent.mkdirs()
+        val temp = File(parent, "${file.name}.tmp")
+        synchronized(this) {
+            DataOutputStream(GZIPOutputStream(BufferedOutputStream(temp.outputStream()))).use { output ->
+                output.writeInt(CHAPTER_CACHE_VERSION)
+                output.writeUTF(stamp)
+                output.writeInt(chapters.size)
+                chapters.forEach {
+                    output.writeCacheString(it.title)
+                    output.writeCacheString(it.content)
+                }
+            }
+            if (!temp.renameTo(file)) {
+                file.delete()
+                temp.renameTo(file)
+            }
+        }
+    }
+
+    private fun DataInputStream.readCacheString(): String {
+        val length = readInt()
+        require(length in 0..20_000_000) { "章节缓存损坏" }
+        val bytes = ByteArray(length)
+        readFully(bytes)
+        return String(bytes, StandardCharsets.UTF_8)
+    }
+
+    private fun DataOutputStream.writeCacheString(value: String) {
+        val bytes = value.toByteArray(StandardCharsets.UTF_8)
+        writeInt(bytes.size)
+        write(bytes)
     }
 
     private fun queryDisplayName(uri: Uri): String? {

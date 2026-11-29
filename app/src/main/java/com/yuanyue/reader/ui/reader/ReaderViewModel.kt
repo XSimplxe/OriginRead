@@ -42,6 +42,8 @@ class ReaderViewModel(
         private set
     var isLoading by mutableStateOf(true)
         private set
+    var loadStatus by mutableStateOf("正在打开书籍…")
+        private set
 
     val settings = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -56,6 +58,7 @@ class ReaderViewModel(
     fun load() {
         isLoading = true
         loadError = null
+        loadStatus = "正在打开书籍…"
         viewModelScope.launch {
             try {
                 val loadedBook = libraryRepository.getBook(bookId)
@@ -63,6 +66,7 @@ class ReaderViewModel(
                     loadError = "书籍不存在或已被删除"
                     return@launch
                 }
+                loadStatus = "正在解析章节…"
                 val loadedChapters = libraryRepository.loadChapters(loadedBook)
                 if (loadedChapters.isEmpty()) {
                     book = loadedBook
@@ -70,6 +74,7 @@ class ReaderViewModel(
                     loadError = "没有读取到章节内容，文件可能已损坏"
                     return@launch
                 }
+                loadStatus = "正在准备阅读…"
                 book = loadedBook
                 chapters = loadedChapters
                 selectedChapter = loadedBook.lastReadPosition
